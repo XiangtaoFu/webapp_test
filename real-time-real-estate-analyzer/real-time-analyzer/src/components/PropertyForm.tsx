@@ -1,9 +1,18 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { FiDownload, FiHome } from 'react-icons/fi';
+import { FiDownload, FiHome, FiList } from 'react-icons/fi';
 import { useProperties } from '../context/PropertiesContext';
 import PropertySearch from './PropertySearch';
 import PropertyReportViewer from './PropertyReportViewer';
+import ReportWizard from './ReportWizard';
 import { mapPropertyDataToCashflowRequest, analyzeCashflow } from '../utils/cashflowApi';
+import { 
+  getInvestmentData, 
+  convertToPropertyFormData, 
+  EnrichedPropertyData, 
+  InvestmentDataResponse,
+  PropertyDetail,
+  MarketData 
+} from '../utils/realtyApi';
 
 interface PropertyFormProps {
   strategy: 'rental' | 'brrrr' | 'flip' | 'wholesale';
@@ -94,6 +103,10 @@ export default function PropertyForm({ strategy, onClose, selectedZpid, searchLo
   const [autoFilledFields, setAutoFilledFields] = useState<Set<keyof PropertyData>>(new Set());
   const [validationAttempted, setValidationAttempted] = useState(false);
   const [showReport, setShowReport] = useState(false);
+  const [showReportWizard, setShowReportWizard] = useState(false);
+  // Store enriched property data for Report Wizard
+  const [propertyDetailData, setPropertyDetailData] = useState<PropertyDetail | null>(null);
+  const [marketDataState, setMarketDataState] = useState<MarketData | null>(null);
   const [formData, setFormData] = useState<PropertyData>({
     // Property Info
     address: '',
@@ -177,34 +190,65 @@ export default function PropertyForm({ strategy, onClose, selectedZpid, searchLo
         return;
       }
 
-      // Call backend API to fetch property details from both Zillow and RealtyinUS APIs
-      const response = await fetch(`http://localhost:8080/api/properties/${zpid}`, {
-        method: 'GET',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-      });
+      // Call backend API to fetch property details with investment data using RealtyInUS API
+      // API endpoint: GET /api/properties/{propertyId}/investment-data (port 8081)
+      const investmentResponse = await getInvestmentData(zpid);
       
-      if (!response.ok) {
-        if (response.status === 0 || response.status === 503 || response.status === 502) {
-          throw new Error('BACKEND_NOT_RUNNING');
-        }
-        throw new Error(`Failed to fetch property data: ${response.status} ${response.statusText}`);
+      if (!investmentResponse.success || !investmentResponse.data) {
+        throw new Error(investmentResponse.error || 'Failed to fetch property data');
+      }
+      
+      // Log any data completeness warnings
+      if (investmentResponse.warnings && investmentResponse.warnings.length > 0) {
+        console.warn('Data completeness warnings:', investmentResponse.warnings);
       }
 
-      const property = await response.json();
+      const property = investmentResponse.data;
+      
+      // Store enriched property data for Report Wizard
+      // Convert EnrichedPropertyData to PropertyDetail format
+      if (property.propertyInfo) {
+        const info = property.propertyInfo;
+        const detail: PropertyDetail = {
+          propertyId: info.propertyId || zpid,
+          address: info.address || '',
+          city: info.city || '',
+          state: info.state || '',
+          postalCode: info.postalCode || '',
+          listPrice: info.listPrice || 0,
+          estimate: info.estimate,
+          beds: info.beds || 0,
+          baths: info.baths || 0,
+          sqft: info.sqft || 0,
+          yearBuilt: info.yearBuilt,
+          propertyType: info.propertyType || 'SINGLE_FAMILY',
+          status: info.status || 'FOR_SALE',
+          daysOnMarket: info.daysOnMarket,
+          pricePerSqft: info.pricePerSqft,
+          annualTax: info.annualTax,
+          hoaFee: info.hoaFee,
+        };
+        setPropertyDetailData(detail);
+      }
+      
+      // Store market data for Report Wizard
+      if (property.marketData) {
+        setMarketDataState(property.marketData);
+      }
       
       console.log('Full property object from API:', JSON.stringify(property, null, 2));
-      console.log('Property address:', property.address);
-      console.log('Property coordinates:', { lat: property.lat, lon: property.lon });
+      console.log('Property address:', property.propertyInfo?.address);
+      console.log('Property coordinates:', { lat: property.propertyInfo?.lat, lon: property.propertyInfo?.lon });
       
       let streetAddress = '';
       let city = '';
       let state = '';
       let zipCode = '';
 
-      if (property.address) {
-        const addressParts = property.address.split(',').map((part: string) => part.trim());
+      const propInfo = property.propertyInfo;
+      const propAddress = propInfo?.address || '';
+      if (propAddress) {
+        const addressParts = propAddress.split(',').map((part: string) => part.trim());
         console.log('Address parts after split:', addressParts);
         
         if (addressParts.length >= 3) {
@@ -268,16 +312,16 @@ export default function PropertyForm({ strategy, onClose, selectedZpid, searchLo
           }
         } else {
           // Single string - use as is, but try to extract state/zip if present
-          streetAddress = property.address;
-          const stateZipMatch = property.address.match(/([A-Z]{2})\s+(\d{5})/);
+          streetAddress = propAddress;
+          const stateZipMatch = propAddress.match(/([A-Z]{2})\s+(\d{5})/);
           if (stateZipMatch) {
             if (!state) state = stateZipMatch[1];
             if (!zipCode) zipCode = stateZipMatch[2];
           }
           console.log('Single string address, attempted parsing');
         }
-      } else if (property.address && !streetAddress) {
-        streetAddress = property.address;
+      } else if (propAddress && !streetAddress) {
+        streetAddress = propAddress;
       }
       
       // If we have searchLocation (zipcode/city from search), use it to fill missing fields
@@ -320,8 +364,8 @@ export default function PropertyForm({ strategy, onClose, selectedZpid, searchLo
       console.log('API property object:', property);
       
       // Parse coordinates from API if available
-      const apiLat = property.lat || property.latitude || null;
-      const apiLon = property.lon || property.lng || property.longitude || null;
+      const apiLat = propInfo?.lat || null;
+      const apiLon = propInfo?.lon || null;
       
       console.log('API coordinates:', { apiLat, apiLon, property: property });
       
@@ -432,75 +476,78 @@ export default function PropertyForm({ strategy, onClose, selectedZpid, searchLo
         return defaultValue;
       };
       
+      // Use the convertToPropertyFormData utility to map enriched data to form format
+      const mappedData = convertToPropertyFormData(property, strategy);
+      
       const newFormData: PropertyData = {
-        zpid: setIfAvailable('zpid', property.zpid),
+        zpid: setIfAvailable('zpid', mappedData.zpid),
         
-        address: setIfAvailable('address', streetAddress),
-        city: setIfAvailable('city', city),
-        state: setIfAvailable('state', state),
-        zipCode: setIfAvailable('zipCode', zipCode),
-        fairMarketValue: setIfAvailable('fairMarketValue', property.zestimate || property.price, ''),
-        vacancyRate: 5, // Default (not from API)
-        managementRate: 10, // Default (not from API)
-        advertisingCostPerVacancy: 0, // Default (not from API)
-        numberOfUnits: 1, // Default (not from API)
-        annualAppreciationRate: 3, // Default (not from API)
+        address: setIfAvailable('address', mappedData.address || streetAddress),
+        city: setIfAvailable('city', mappedData.city || city),
+        state: setIfAvailable('state', mappedData.state || state),
+        zipCode: setIfAvailable('zipCode', mappedData.zipCode || zipCode),
+        fairMarketValue: setIfAvailable('fairMarketValue', mappedData.fairMarketValue, ''),
+        vacancyRate: mappedData.vacancyRate,
+        managementRate: mappedData.managementRate,
+        advertisingCostPerVacancy: mappedData.advertisingCostPerVacancy,
+        numberOfUnits: mappedData.numberOfUnits,
+        annualAppreciationRate: mappedData.annualAppreciationRate,
         
         // Purchase Info
-        offerPrice: setIfAvailable('offerPrice', property.price, ''),
-        repairs: 0, // Default (not from API)
-        lendersFee: 0, // Default (not from API)
-        brokerFee: 0, // Default (not from API)
-        inspectionsOrEngineerReport: 0, // Default (not from API)
-        appraisals: 0, // Default (not from API)
-        misc: 0, // Default (not from API)
-        transferTax: 0, // Default (not from API)
-        legal: 0, // Default (not from API)
-        realPurchasePrice: setIfAvailable('realPurchasePrice', property.price, ''),
+        offerPrice: setIfAvailable('offerPrice', mappedData.offerPrice, ''),
+        repairs: mappedData.repairs,
+        lendersFee: mappedData.lendersFee,
+        brokerFee: mappedData.brokerFee,
+        inspectionsOrEngineerReport: mappedData.inspectionsOrEngineerReport,
+        appraisals: mappedData.appraisals,
+        misc: mappedData.misc,
+        transferTax: mappedData.transferTax,
+        legal: mappedData.legal,
+        realPurchasePrice: setIfAvailable('realPurchasePrice', mappedData.realPurchasePrice, ''),
         
-        // Financing (Monthly) - Not available from API
-        firstMtgPrincipleBorrowed: '',
-        firstMtgInterestRate: '',
-        firstMtgAmortizationPeriod: '',
-        firstMtgTotalPrinciple: '',
-        firstMtgTotalMonthlyPayment: '',
-        secondMtgInterestRate: '',
-        secondMtgAmortizationPeriod: '',
-        cashRequiredToClose: '',
+        // Financing (Monthly) - Use API defaults if available
+        firstMtgPrincipleBorrowed: setIfAvailable('firstMtgPrincipleBorrowed', mappedData.firstMtgPrincipleBorrowed, ''),
+        firstMtgInterestRate: setIfAvailable('firstMtgInterestRate', mappedData.firstMtgInterestRate, ''),
+        firstMtgAmortizationPeriod: setIfAvailable('firstMtgAmortizationPeriod', mappedData.firstMtgAmortizationPeriod, ''),
+        firstMtgTotalPrinciple: setIfAvailable('firstMtgTotalPrinciple', mappedData.firstMtgTotalPrinciple, ''),
+        firstMtgTotalMonthlyPayment: setIfAvailable('firstMtgTotalMonthlyPayment', mappedData.firstMtgTotalMonthlyPayment, ''),
+        secondMtgInterestRate: setIfAvailable('secondMtgInterestRate', mappedData.secondMtgInterestRate, ''),
+        secondMtgAmortizationPeriod: setIfAvailable('secondMtgAmortizationPeriod', mappedData.secondMtgAmortizationPeriod, ''),
+        cashRequiredToClose: setIfAvailable('cashRequiredToClose', mappedData.cashRequiredToClose, ''),
         
-        // Income (Annual) - Can estimate from API
-        grossRents: setIfAvailable('grossRents', property.rentEstimate ? property.rentEstimate * 12 : null, ''),
+        // Income (Annual) - Use rent estimate from API
+        grossRents: setIfAvailable('grossRents', mappedData.grossRents, ''),
         
-        // Operating Expenses (Annual) - Can estimate from API
-        propertyTaxes: setIfAvailable('propertyTaxes', property.annualTax, ''),
-        insurance: 0, // Default (not from API)
-        repairsExpensePercent: 5, // Default percentage
-        electricity: 0, // Default (not from API)
-        waterSewer: 0, // Default (not from API)
-        management: 0, // Will be calculated from managementRate
-        advertising: 0, // Default (not from API)
-        pestControl: 0, // Default (not from API)
-        security: 0, // Default (not from API)
-        evictions: 0, // Default (not from API)
+        // Operating Expenses (Annual) - Use API data
+        propertyTaxes: setIfAvailable('propertyTaxes', mappedData.propertyTaxes, ''),
+        insurance: mappedData.insurance,
+        repairsExpensePercent: mappedData.repairsExpensePercent,
+        electricity: mappedData.electricity,
+        waterSewer: mappedData.waterSewer,
+        management: mappedData.management,
+        advertising: mappedData.advertising,
+        pestControl: mappedData.pestControl,
+        security: mappedData.security,
+        evictions: mappedData.evictions,
         
         // Legacy fields (for reference)
-        propertyType: property.propertyType,
-        bedrooms: property.bedrooms,
-        bathrooms: property.bathrooms,
-        livingArea: property.livingArea,
-        lotSize: property.lotAreaValue,
-        yearBuilt: property.yearBuilt,
-        zestimate: property.zestimate,
-        rentEstimate: property.rentEstimate,
-        annualPropertyTax: property.annualTax,
-        monthlyHoa: property.hoaMonthly,
-        pricePerSqft: property.pricePerSqft,
-        daysOnMarket: property.daysOnZillow,
-        heating: property.heating?.join(', '),
-        cooling: property.cooling?.join(', '),
-        parkingFeatures: property.parkingFeatures?.join(', '),
-        arv: (strategy === 'brrrr' || strategy === 'flip') ? (property.zestimate || property.price) : undefined,
-        rehabBudget: (strategy === 'brrrr' || strategy === 'flip') ? 0 : undefined,
+        propertyType: mappedData.propertyType,
+        bedrooms: mappedData.bedrooms,
+        bathrooms: mappedData.bathrooms,
+        livingArea: mappedData.livingArea,
+        lotSize: mappedData.lotSize,
+        yearBuilt: mappedData.yearBuilt,
+        zestimate: mappedData.zestimate,
+        rentEstimate: mappedData.rentEstimate,
+        annualPropertyTax: mappedData.annualPropertyTax,
+        monthlyHoa: mappedData.monthlyHoa,
+        pricePerSqft: mappedData.pricePerSqft,
+        daysOnMarket: mappedData.daysOnMarket,
+        heating: mappedData.heating,
+        cooling: mappedData.cooling,
+        parkingFeatures: mappedData.parkingFeatures,
+        arv: mappedData.arv,
+        rehabBudget: mappedData.rehabBudget,
       };
       
       console.log('Setting form data:', newFormData);
@@ -519,7 +566,7 @@ export default function PropertyForm({ strategy, onClose, selectedZpid, searchLo
       setIsLoadingProperty(false);
       
       if (error.message === 'BACKEND_NOT_RUNNING' || error.message?.includes('Failed to fetch') || error.name === 'TypeError') {
-        alert('Backend server is not running. Please start the backend server on port 8080.\n\nMake sure:\n1. The backend server is running on port 8080\n2. The server has access to Zillow and RealtyinUS APIs\n3. Check the console for detailed error messages');
+        alert('Backend server is not running. Please start the backend server on port 8081.\n\nMake sure:\n1. The backend server is running on port 8081\n2. The server has access to Zillow and RealtyinUS APIs\n3. Check the console for detailed error messages');
       } else {
         alert(`Failed to fetch property data: ${error.message || 'Unknown error'}\n\nPlease make sure the backend server is running and has access to the property APIs.`);
       }
@@ -750,7 +797,7 @@ export default function PropertyForm({ strategy, onClose, selectedZpid, searchLo
       setShowReport(true);
     } catch (error: any) {
       console.error('Error analyzing cashflow:', error);
-      alert(error.message || 'Failed to analyze property. Please make sure the backend server is running on port 8080.');
+      alert(error.message || 'Failed to analyze property. Please make sure the backend server is running on port 8081.');
     }
   };
 
@@ -1301,6 +1348,18 @@ export default function PropertyForm({ strategy, onClose, selectedZpid, searchLo
           <button type="button" onClick={handleSaveProperty} className="btn-secondary" style={{ backgroundColor: '#10b981', color: 'white', border: 'none' }}>
             Save this Property
           </button>
+          {/* Report Wizard button - only show if we have property detail data */}
+          {propertyDetailData && (
+            <button 
+              type="button" 
+              onClick={() => setShowReportWizard(true)} 
+              className="btn-secondary" 
+              style={{ backgroundColor: '#8b5cf6', color: 'white', border: 'none', display: 'flex', alignItems: 'center', gap: '6px' }}
+            >
+              <FiList />
+              Generate Investment Report
+            </button>
+          )}
           <button type="submit" className="btn-primary">
             Analyze {getStrategyTitle()}
           </button>
@@ -1313,6 +1372,19 @@ export default function PropertyForm({ strategy, onClose, selectedZpid, searchLo
           onClose={() => {
             setShowReport(false);
             onClose();
+          }}
+        />
+      )}
+
+      {/* Report Wizard Modal */}
+      {showReportWizard && propertyDetailData && (
+        <ReportWizard
+          propertyInfo={propertyDetailData}
+          marketData={marketDataState || undefined}
+          onClose={() => setShowReportWizard(false)}
+          onReportGenerated={(report) => {
+            console.log('Investment report generated:', report);
+            // You can add additional handling here, like showing a success toast
           }}
         />
       )}

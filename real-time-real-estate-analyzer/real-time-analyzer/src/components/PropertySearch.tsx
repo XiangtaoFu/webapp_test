@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import PropertyMap from './PropertyMap';
+import { searchProperties, PropertySummary, PropertySearchResponse } from '../utils/realtyApi';
 
 interface PropertySearchProps {
   onPropertySelect: (zpid: string) => Promise<void>;
@@ -169,43 +170,40 @@ export default function PropertySearch({ onPropertySelect, onCancel }: PropertyS
     setShowSuggestions(false);
 
     try {
-      // Call your backend API
-      const response = await fetch(
-        `http://localhost:8080/api/properties/search?location=${encodeURIComponent(searchText)}&status=for_sale&page=1`
-      );
-
-      if (!response.ok) {
-        throw new Error('Failed to fetch properties');
-      }
-
-      const data = await response.json();
+      // Call RealtyInUS API using the new typed API service
+      const response: PropertySearchResponse = await searchProperties({
+        location: searchText,
+        status: 'for_sale',
+        page: 1,
+      });
       
-      // Handle different response formats
-      let properties = Array.isArray(data) ? data : (data.properties || data.results || []);
-      
-      // Map properties to ensure they have the correct structure with coordinates
-      const propertiesWithCoords = properties.map((prop: any) => ({
-        zpid: prop.zpid || prop.id || '',
+      // Map API response to local PropertyResult format
+      const propertiesWithCoords: PropertyResult[] = response.properties.map((prop: PropertySummary) => ({
+        zpid: prop.zpid || prop.propertyId || '',
         address: prop.address || '',
-        price: prop.price || prop.unformattedPrice || 0,
-        bedrooms: prop.bedrooms || prop.beds || 0,
-        bathrooms: prop.bathrooms || prop.baths || 0,
-        livingArea: prop.livingArea || prop.sqft || prop.area || 0,
+        price: prop.listPrice || 0,
+        bedrooms: prop.beds || 0,
+        bathrooms: prop.baths || 0,
+        livingArea: prop.sqft || 0,
         propertyType: prop.propertyType || '',
-        imgSrc: prop.imgSrc || prop.image || prop.img || '',
-        status: prop.status || prop.listingStatus || '',
-        lat: prop.lat || prop.latitude || undefined,
-        lon: prop.lon || prop.lng || prop.longitude || undefined,
-      })).filter((prop: any) => prop.zpid); // Filter out invalid properties
+        imgSrc: prop.photoUrl || '',
+        status: prop.status || '',
+        lat: prop.lat || undefined,
+        lon: prop.lon || undefined,
+      })).filter((prop: PropertyResult) => prop.zpid); // Filter out invalid properties
       
       setSearchResults(propertiesWithCoords);
 
-      if (data.length === 0) {
+      if (propertiesWithCoords.length === 0) {
         setError('No properties found for this location. Try a different search.');
       }
-    } catch (err) {
-      setError('Failed to search properties. Please make sure the backend server is running.');
-      console.error(err);
+    } catch (err: any) {
+      console.error('Search error:', err);
+      if (err.message?.includes('Backend server is not running')) {
+        setError('Backend server is not running. Please make sure the RealtyInUS service is running on port 8081.');
+      } else {
+        setError('Failed to search properties. Please make sure the backend server is running.');
+      }
     } finally {
       setIsSearching(false);
     }

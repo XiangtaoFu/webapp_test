@@ -58,7 +58,7 @@ export default function AuthPage({ onAuthSuccess }: AuthPageProps) {
       // Optional: Send to backend for verification/storage
       // You can add API call here to save user to your backend
       try {
-        const response = await fetch('http://localhost:8080/api/auth/google', {
+        const response = await fetch('http://localhost:8081/api/auth/google', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',

@@ -1,0 +1,442 @@
+/* Confidence Indicator Styles */
+
+/* Color variables for confidence levels */
+:root {
+  --confidence-high: #10b981;      /* Green - verified data */
+  --confidence-high-bg: #d1fae5;
+  --confidence-medium: #f59e0b;    /* Amber - comps data */
+  --confidence-medium-bg: #fef3c7;
+  --confidence-low: #6b7280;       /* Gray - estimated */
+  --confidence-low-bg: #f3f4f6;
+  --confidence-user: #3b82f6;      /* Blue - user input */
+  --confidence-user-bg: #dbeafe;
+}
+
+/* Confidence Indicator Component */
+.confidence-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  cursor: help;
+}
+
+.confidence-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  font-weight: bold;
+  font-size: 12px;
+}
+
+.confidence-icon.confidence-high {
+  color: var(--confidence-high);
+  background-color: var(--confidence-high-bg);
+}
+
+.confidence-icon.confidence-medium {
+  color: var(--confidence-medium);
+  background-color: var(--confidence-medium-bg);
+}
+
+.confidence-icon.confidence-low {
+  color: var(--confidence-low);
+  background-color: var(--confidence-low-bg);
+}
+
+.confidence-icon.confidence-user {
+  color: var(--confidence-user);
+  background-color: var(--confidence-user-bg);
+}
+
+.confidence-label {
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.confidence-high .confidence-label {
+  color: var(--confidence-high);
+}
+
+.confidence-medium .confidence-label {
+  color: var(--confidence-medium);
+}
+
+.confidence-low .confidence-label {
+  color: var(--confidence-low);
+}
+
+.confidence-user .confidence-label {
+  color: var(--confidence-user);
+}
+
+/* Size variations */
+.confidence-size-small .confidence-icon {
+  width: 14px;
+  height: 14px;
+  font-size: 10px;
+}
+
+.confidence-size-medium .confidence-icon {
+  width: 18px;
+  height: 18px;
+  font-size: 12px;
+}
+
+.confidence-size-large .confidence-icon {
+  width: 22px;
+  height: 22px;
+  font-size: 14px;
+}
+
+/* Confidence Badge */
+.confidence-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 12px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.confidence-badge-high {
+  background-color: var(--confidence-high-bg);
+  color: var(--confidence-high);
+  border: 1px solid var(--confidence-high);
+}
+
+.confidence-badge-medium {
+  background-color: var(--confidence-medium-bg);
+  color: #b45309;
+  border: 1px solid var(--confidence-medium);
+}
+
+.confidence-badge-low {
+  background-color: var(--confidence-low-bg);
+  color: var(--confidence-low);
+  border: 1px solid #d1d5db;
+}
+
+.confidence-badge-user {
+  background-color: var(--confidence-user-bg);
+  color: var(--confidence-user);
+  border: 1px solid var(--confidence-user);
+}
+
+/* Confidence Legend */
+.confidence-legend {
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  padding: 16px;
+  margin-bottom: 16px;
+}
+
+.legend-title {
+  margin: 0 0 12px 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: #374151;
+}
+
+.legend-items {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.legend-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.legend-content {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.legend-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: #1f2937;
+}
+
+.legend-description {
+  font-size: 12px;
+  color: #6b7280;
+}
+
+.legend-count {
+  font-size: 11px;
+  color: #9ca3af;
+  font-weight: 500;
+}
+
+/* Confidence Field */
+.confidence-field {
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 6px;
+  padding: 12px;
+  margin-bottom: 8px;
+  transition: border-color 0.2s;
+}
+
+.confidence-field:hover {
+  border-color: #d1d5db;
+}
+
+.confidence-field-high {
+  border-left: 3px solid var(--confidence-high);
+}
+
+.confidence-field-medium {
+  border-left: 3px solid var(--confidence-medium);
+}
+
+.confidence-field-low {
+  border-left: 3px solid var(--confidence-low);
+}
+
+.confidence-field-user {
+  border-left: 3px solid var(--confidence-user);
+}
+
+.field-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.field-label {
+  font-size: 12px;
+  font-weight: 500;
+  color: #6b7280;
+}
+
+.field-value {
+  font-size: 14px;
+  font-weight: 600;
+  color: #1f2937;
+}
+
+.override-button {
+  margin-top: 8px;
+  padding: 4px 8px;
+  font-size: 11px;
+  color: var(--confidence-user);
+  background: transparent;
+  border: 1px solid var(--confidence-user);
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.override-button:hover {
+  background: var(--confidence-user-bg);
+}
+
+/* Data Source Summary */
+.data-source-summary {
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  padding: 16px;
+  margin-bottom: 16px;
+}
+
+.summary-title {
+  margin: 0 0 12px 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: #374151;
+}
+
+.confidence-bar {
+  display: flex;
+  height: 8px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: #f3f4f6;
+  margin-bottom: 12px;
+}
+
+.confidence-bar-segment {
+  height: 100%;
+  transition: width 0.3s ease;
+}
+
+.confidence-bar-high {
+  background: var(--confidence-high);
+}
+
+.confidence-bar-medium {
+  background: var(--confidence-medium);
+}
+
+.confidence-bar-low {
+  background: var(--confidence-low);
+}
+
+.confidence-stats {
+  display: flex;
+  justify-content: space-around;
+  margin-bottom: 12px;
+}
+
+.stat-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 8px 16px;
+  border-radius: 6px;
+}
+
+.stat-high {
+  background: var(--confidence-high-bg);
+}
+
+.stat-medium {
+  background: var(--confidence-medium-bg);
+}
+
+.stat-low {
+  background: var(--confidence-low-bg);
+}
+
+.stat-value {
+  font-size: 20px;
+  font-weight: 700;
+}
+
+.stat-high .stat-value {
+  color: var(--confidence-high);
+}
+
+.stat-medium .stat-value {
+  color: #b45309;
+}
+
+.stat-low .stat-value {
+  color: var(--confidence-low);
+}
+
+.stat-label {
+  font-size: 11px;
+  color: #6b7280;
+  margin-top: 2px;
+}
+
+.confidence-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px;
+  background: #f9fafb;
+  border-radius: 6px;
+  font-size: 12px;
+  color: #4b5563;
+}
+
+.note-icon {
+  flex-shrink: 0;
+  color: #6b7280;
+  margin-top: 2px;
+}
+
+/* Form field with confidence indicator */
+.form-field-with-confidence {
+  position: relative;
+}
+
+.form-field-with-confidence .confidence-indicator {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+/* Input field styling based on confidence */
+.input-high-confidence {
+  border-color: var(--confidence-high) !important;
+  background-color: #f0fdf4 !important;
+}
+
+.input-medium-confidence {
+  border-color: var(--confidence-medium) !important;
+  background-color: #fffbeb !important;
+}
+
+.input-low-confidence {
+  border-color: var(--confidence-low) !important;
+  background-color: #f9fafb !important;
+}
+
+/* Property Details Card with confidence */
+.property-details-with-confidence .detail-item {
+  position: relative;
+  padding-right: 24px;
+}
+
+.property-details-with-confidence .confidence-indicator {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+/* Tooltip styling */
+.confidence-tooltip {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 6px 10px;
+  background: #1f2937;
+  color: white;
+  font-size: 11px;
+  border-radius: 4px;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s;
+  z-index: 100;
+}
+
+.confidence-indicator:hover .confidence-tooltip {
+  opacity: 1;
+}
+
+.confidence-tooltip::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  border: 4px solid transparent;
+  border-top-color: #1f2937;
+}
+
+/* Responsive adjustments */
+@media (max-width: 640px) {
+  .confidence-stats {
+    flex-direction: column;
+    gap: 8px;
+  }
+  
+  .stat-item {
+    flex-direction: row;
+    justify-content: space-between;
+  }
+  
+  .legend-items {
+    gap: 12px;
+  }
+}

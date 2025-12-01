@@ -1,0 +1,23 @@
+# 编译后的class文件
+*.class
+com/
+cashflow-calculator/com/
+
+# IDE文件
+.idea/
+*.iml
+.vscode/
+.DS_Store
+
+# 临时文件
+*.swp
+*.swo
+*~
+
+# Gradle build files
+.gradle/
+gradle/
+gradlew
+gradlew.bat
+build/
+

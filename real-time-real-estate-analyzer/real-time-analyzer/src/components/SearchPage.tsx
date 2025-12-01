@@ -3,6 +3,7 @@ import PropertySearch from './PropertySearch';
 import PropertyMap from './PropertyMap';
 import PropertyPopup from './PropertyPopup';
 import { useProperties } from '../context/PropertiesContext';
+import { searchProperties, PropertySummary, PropertySearchResponse } from '../utils/realtyApi';
 
 interface SearchPageProps {
   searchType: 'properties' | 'lenders';
@@ -61,43 +62,27 @@ export default function SearchPage({ searchType, onClose, onPropertySelect }: Se
 
     try {
       if (searchType === 'properties') {
-        // Call backend API for property search
-        const response = await fetch(
-          `http://localhost:8080/api/properties/search?location=${encodeURIComponent(searchText)}&status=for_sale&page=1`,
-          {
-            method: 'GET',
-            headers: {
-              'Content-Type': 'application/json',
-            },
-          }
-        );
-
-        if (!response.ok) {
-          if (response.status === 0 || response.status === 503 || response.status === 502) {
-            throw new Error('BACKEND_NOT_RUNNING');
-          }
-          throw new Error(`Failed to fetch properties: ${response.status} ${response.statusText}`);
-        }
-
-        const data = await response.json();
+        // Call RealtyInUS API using the new typed API service
+        const response: PropertySearchResponse = await searchProperties({
+          location: searchText,
+          status: 'for_sale',
+          page: 1,
+        });
         
-        // Handle different response formats
-        let properties = Array.isArray(data) ? data : (data.properties || data.results || []);
-        
-        // Map properties to ensure they have the correct structure
-        properties = properties.map((prop: any) => ({
-          zpid: prop.zpid || prop.id || '',
+        // Map API response to local PropertyResult format
+        const properties: PropertyResult[] = response.properties.map((prop: PropertySummary) => ({
+          zpid: prop.zpid || prop.propertyId || '',
           address: prop.address || '',
-          price: prop.price || prop.unformattedPrice || 0,
-          bedrooms: prop.bedrooms || prop.beds || 0,
-          bathrooms: prop.bathrooms || prop.baths || 0,
-          livingArea: prop.livingArea || prop.sqft || prop.area || 0,
+          price: prop.listPrice || 0,
+          bedrooms: prop.beds || 0,
+          bathrooms: prop.baths || 0,
+          livingArea: prop.sqft || 0,
           propertyType: prop.propertyType || '',
-          imgSrc: prop.imgSrc || prop.image || prop.img || '',
-          status: prop.status || prop.listingStatus || '',
-          lat: prop.lat || prop.latitude || null,
-          lon: prop.lon || prop.lng || prop.longitude || null,
-        })).filter((prop: any) => prop.zpid); // Filter out invalid properties
+          imgSrc: prop.photoUrl || '',
+          status: prop.status || '',
+          lat: prop.lat || undefined,
+          lon: prop.lon || undefined,
+        })).filter((prop: PropertyResult) => prop.zpid); // Filter out invalid properties
 
         setSearchResults(properties);
 
@@ -110,8 +95,8 @@ export default function SearchPage({ searchType, onClose, onPropertySelect }: Se
       }
     } catch (err: any) {
       console.error('Search error:', err);
-      if (err.message === 'BACKEND_NOT_RUNNING' || err.message?.includes('Failed to fetch') || err.name === 'TypeError') {
-        setError('Backend server is not running. Please start the backend server on port 8080. Check the console for instructions.');
+      if (err.message?.includes('Backend server is not running')) {
+        setError('Backend server is not running. Please start the RealtyInUS service on port 8081. Check the console for instructions.');
       } else {
         setError(err.message || 'Failed to search. Please check the console for details.');
       }
